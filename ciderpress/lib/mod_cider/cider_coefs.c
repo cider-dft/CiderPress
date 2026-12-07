@@ -120,7 +120,7 @@ static inline double erfcx(double x) {
     double sqrt_ratio = sqrt(ratio);                                           \
     /* Print basic info and powers - COMMENTED TO AVOID SEGFAULT */            \
     /* printf("RINV2[g=%d,a=%d]: aval=%.3e, alpha=%.3e, ratio=%.3e,            \
-    sqrt_ratio=%.3e\n", g, a, aval, alpha, ratio, sqrt_ratio); printf("                                                                      \
+    sqrt_ratio=%.3e\n", g, a, aval, alpha, ratio, sqrt_ratio); printf("        \
     Powers: a^1.5=%.3e, a^2=%.3e, a^2.5=%.3e, a^3=%.3e, a^3.5=%.3e\n",         \
            a_pow_1_5, a_pow_2, a_pow_2_5, a_pow_3, a_pow_3_5); */              \
     /* Calculate all three methods for exp*erfc term */                        \
@@ -182,10 +182,10 @@ static inline double erfcx(double x) {
     double a_pow_3 = a_pow_2 * aval_safe;                                      \
     /* Print basic info and powers - COMMENTED TO AVOID SEGFAULT */            \
     /* printf("RINV4[g=%d,a=%d]: aval=%.3e, alpha=%.3e, ratio=%.3e,            \
-    sqrt_ratio=%.3e\n", g, a, aval, alpha, ratio, sqrt_ratio); printf("                                                                      \
+    sqrt_ratio=%.3e\n", g, a, aval, alpha, ratio, sqrt_ratio); printf("        \
     Powers: a^0.5=%.3e, a^1.5=%.3e, a^2=%.3e, a^2.5=%.3e, a^3=%.3e,            \
-    a^3.5=%.3e\n", a_pow_0_5, a_pow_1_5, a_pow_2, a_pow_2_5, a_pow_3,                            \
-    a_pow_3_5); printf("  a_plus_2alpha=%.3e\n", a_plus_2alpha); */                           \
+    a^3.5=%.3e\n", a_pow_0_5, a_pow_1_5, a_pow_2, a_pow_2_5, a_pow_3,          \
+    a_pow_3_5); printf("  a_plus_2alpha=%.3e\n", a_plus_2alpha); */            \
     /* Calculate all three methods for exp*erfc term */                        \
     double exp_ratio = exp(ratio);                                             \
     double erfc_term = erfc(sqrt_ratio);                                       \
