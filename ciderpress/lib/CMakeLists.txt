@@ -115,7 +115,7 @@ else()
     check_function_exists(ffsll HAVE_FFS)
   endif()
 
-  set(FFTW_CONFIGURE_ARGS --enable-static=no --enable-shared=yes --enable-threads --enable-openmp)
+  set(FFTW_CONFIGURE_ARGS --enable-static=no --enable-shared=yes --enable-openmp)
   if (BUILD_MARCH_NATIVE)
     list(APPEND FFTW_CONFIGURE_ARGS --enable-avx --enable-sse2 --enable-avx2 --enable-avx512)
   endif()

@@ -32,8 +32,7 @@ if (FFT_BACKEND EQUAL 1) # MKL
     target_link_libraries(fft_wrapper PUBLIC MKL::mkl_cdft_core)
   endif()
 else() # FFTW
-  target_link_libraries(fft_wrapper PRIVATE fftw3)
-  # target_link_libraries(fft_wrapper PRIVATE fftw3_omp)
+  target_link_libraries(fft_wrapper PRIVATE fftw3_omp fftw3)
   if (HAVE_MPI)
     target_link_libraries(fft_wrapper PRIVATE fftw3_mpi)
   endif()
