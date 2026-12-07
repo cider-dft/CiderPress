@@ -111,13 +111,12 @@ PA_SETUP_LIST4 = (
 
 PS_SETUP_LIST1 = ([0, 1, 2], [0, 1, 2])
 PS_SETUP_LIST2 = ([0, 1, 2, 3, 4], [0, 1, 2, 3, 4])
+PS_SETUP_LIST3 = ([0, 2, 1, 3, 2, 4, 3, 4], [0, 0, 1, 1, 2, 2, 3, 4])
 
 
 def get_ps_setup_func_counts(Z):
-    if Z > 36:
-        return PS_SETUP_LIST2
-    elif Z > 18:
-        return PS_SETUP_LIST2
+    if Z > 18:
+        return PS_SETUP_LIST3
     elif Z > 2:
         return PS_SETUP_LIST2
     else:
@@ -496,7 +495,6 @@ class _PAWCiderContribs:
         e_g = self.xcc.rgd.empty(N).reshape(-1)
         e_g[:] = 0
         rho_sxg[:, 1:4] = b_vsgn.transpose(1, 0, 2, 3)  # .reshape(nspin, 3, -1)
-        rho_sxg[:, :, 0, :] = rho_sxg[:, :, 1, :]
         rho_sxg.shape = (nspin, nx, nrad * nsph)
         if self.is_mgga:
             rho_sxg[:, 4] = self.get_kinetic_energy(ae)
