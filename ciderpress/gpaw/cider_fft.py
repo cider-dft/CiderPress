@@ -19,6 +19,8 @@
 #
 
 
+import time
+
 import numpy as np
 import yaml
 from gpaw import mpi
@@ -78,7 +80,9 @@ class _CiderBase:
         self.distribution = None
         self.fft_obj = None
         self.c_asiq = None
-        self._save_c_asiq = None
+        self.vc_asiq = None
+        self.D_asiq = None
+        self.vD_asiq = None
         self._save_v_avsiq = None
         self._global_redistributor = None
         self.aux_gd = None
@@ -103,15 +107,21 @@ class _CiderBase:
             "xc_params": xc_params,
         }
 
-    def _check_parallelization(self, wfs):
-        if wfs.world.size > self.gd.comm.size:
+    def _check_parallelization(self, wfs=None):
+        if wfs is None:
+            world = self.world
+            kptband_comm = self.kptband_comm
+        else:
+            world = wfs.world
+            kptband_comm = wfs.kptband_comm
+        if world.size > self.gd.comm.size:
             import warnings
 
             from gpaw.utilities.grid import GridRedistributor
 
-            self.aux_gd = self.gd.new_descriptor(comm=wfs.world)
+            self.aux_gd = self.gd.new_descriptor(comm=world)
             self._global_redistributor = GridRedistributor(
-                wfs.world, wfs.kptband_comm, self.gd, self.aux_gd
+                world, kptband_comm, self.gd, self.aux_gd
             )
             self.distribution = FFTDistribution(
                 self.aux_gd, [self.aux_gd.comm.size, 1, 1]
@@ -121,7 +131,7 @@ class _CiderBase:
                 "The internal Cider routines will redistribute the density "
                 "so that all cores can be used. Setting augment_grids=True in "
                 "the parallel option is recommended and might be more efficient."
-                % (self.gd.comm.size, wfs.world.size)
+                % (self.gd.comm.size, world.size)
             )
         else:
             self.aux_gd = self.gd
@@ -252,11 +262,11 @@ class _CiderBase:
         if grad_mode == CIDERPW_GRAD_MODE_FORCE:
             fs = {}
             for a, v_vsiq in self._save_v_avsiq.items():
-                fs[a] = np.einsum("vsiq,siq->v", v_vsiq, self.c_asiq[a])
+                fs[a] = np.einsum("vsiq,siq->v", v_vsiq, self.vD_asiq[a])
         elif grad_mode == CIDERPW_GRAD_MODE_STRESS:
             fs = paw_res * np.eye(3)
             for a, v_vvsiq in self._save_v_avsiq.items():
-                fs += np.einsum("uvsiq,siq->uv", v_vvsiq, self.c_asiq[a])
+                fs += np.einsum("uvsiq,siq->uv", v_vvsiq, self.vD_asiq[a])
         else:
             fs = None
         for s in range(plan.nspin):
@@ -302,10 +312,10 @@ class _CiderBase:
             self.fft_obj.fill_vj_feature_(dedfun_sg[s], p_gq)
         if grad_mode == CIDERPW_GRAD_MODE_FORCE:
             for a, v_vsiq in self._save_v_avsiq.items():
-                fs[a] += np.einsum("vsiq,siq->v", v_vsiq, self._save_c_asiq[a])
+                fs[a] += np.einsum("vsiq,siq->v", v_vsiq, self.c_asiq[a])
         elif grad_mode == CIDERPW_GRAD_MODE_STRESS:
             for a, v_vvsiq in self._save_v_avsiq.items():
-                fs += np.einsum("uvsiq,siq->uv", v_vvsiq, self._save_c_asiq[a])
+                fs += np.einsum("uvsiq,siq->uv", v_vvsiq, self.c_asiq[a])
         dedarg_sg[:] *= fun_sg
         self._get_dH_asp()
         if fs is not None:
@@ -463,25 +473,48 @@ class _CiderBase:
         _e = self._distribute_to_cider_grid(np.zeros_like(n_sg[0])[None, :])[0]
         return _e, rho_sxg, dedrho_sxg
 
-    def calculate_impl(self, gd, n_sg, v_sg, e_g):
-        taut_sg, dedtaut_sg, taut_sG = self._get_taut(n_sg)
-        _e, rho_sxg, dedrho_sxg = self._get_cider_inputs(n_sg, taut_sg)
+    def calculate_impl_new(self, n_sg, v_sg, e_g, tau_sg=None, dedtau_sg=None):
+
+        self.timer.start("impl")
+        if tau_sg is not None:
+            assert dedtau_sg is not None
+        _e, rho_sxg, dedrho_sxg = self._get_cider_inputs(n_sg, tau_sg)
         tmp_dedrho_sxg = np.zeros((len(n_sg), rho_sxg.shape[1]) + e_g.shape)
         e_g[:] = 0.0
+        time.monotonic()
         self.calc_cider(_e, rho_sxg, dedrho_sxg)
+        time.monotonic()
         self._add_from_cider_grid(e_g[None, :], _e[None, :])
         for s in range(len(n_sg)):
             self._add_from_cider_grid(tmp_dedrho_sxg[s], dedrho_sxg[s])
         v_sg[:] = tmp_dedrho_sxg[:, 0]
-        add_gradient_correction(self.grad_v, tmp_dedrho_sxg, v_sg)
+        dedgrad_svg = tmp_dedrho_sxg[:, 1:4]
+        if dedtau_sg is not None:
+            dedtau_sg[:] = tmp_dedrho_sxg[:, 4]
+        self.timer.stop("impl")
+
+        # if self.world.rank == 1:
+        #     print("impl time", t1 - t0, n_sg.shape, rho_sxg.shape)
+        return dedgrad_svg
+
+    def _core_kin_term(self):
+        return 0
+
+    def calculate_impl(self, gd, n_sg, v_sg, e_g):
+        taut_sg, dedtaut_sg, taut_sG = self._get_taut(n_sg)
+        dedgrad_svg = self.calculate_impl_new(n_sg, v_sg, e_g, taut_sg, dedtaut_sg)
+        add_gradient_correction(self.grad_v, dedgrad_svg, v_sg)
 
         if dedtaut_sg is not None:
-            dedtaut_sg[:] = tmp_dedrho_sxg[:, 4]
+            dedtaut_sg[:] = dedtaut_sg
             self.dedtaut_sG = self.wfs.gd.empty(self.wfs.nspins)
             self.ekin = 0.0
+            ckt_G = self._core_kin_term()
             for s in range(self.wfs.nspins):
                 self.restrict_and_collect(dedtaut_sg[s], self.dedtaut_sG[s])
-                self.ekin -= self.wfs.gd.integrate(self.dedtaut_sG[s] * taut_sG[s])
+                self.ekin -= self.wfs.gd.integrate(
+                    self.dedtaut_sG[s] * (taut_sG[s] - ckt_G)
+                )
 
 
 class CiderGGA(_CiderBase, GGA):
@@ -573,12 +606,13 @@ def get_rho_sxg(n_sg, grad_v, tau_sg=None):
     return rho_sxg
 
 
-def add_gradient_correction(grad_v, dedrho_sxg, v_sg):
+def add_gradient_correction(grad_v, dedgrad_sxg, v_sg):
+    assert dedgrad_sxg.shape[1] == 3
     nspin = len(v_sg)
     vv_g = np.empty_like(v_sg[0])
     for v in range(3):
         for s in range(nspin):
-            grad_v[v](dedrho_sxg[s, v + 1], vv_g)
+            grad_v[v](dedgrad_sxg[s, v], vv_g)
             v_sg[s] -= vv_g
 
 

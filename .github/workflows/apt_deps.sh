@@ -2,6 +2,7 @@
 
 if [ "$RUNNER_OS" == "Linux" ]
 then
+    sudo apt-get update
     sudo apt-get -qq install \
 	gcc \
 	libblas-dev \
