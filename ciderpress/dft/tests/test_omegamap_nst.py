@@ -370,6 +370,7 @@ class TestOmegaMapPhysics(unittest.TestCase):
 
         # Uniform electron gas: alpha=0, tau=CFC*n^(5/3)
         rho = 1.0
+        sigma = 0.0
         tau_ueg = CFC * rho ** (5.0 / 3)
 
         vec_nst = np.array([[rho], [sigma], [tau_ueg]])

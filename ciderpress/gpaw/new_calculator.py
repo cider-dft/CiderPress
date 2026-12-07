@@ -23,6 +23,7 @@ from gpaw.mpi import world
 from gpaw.new import trace
 from gpaw.new.ase_interface import ASECalculator, DFTCalculation
 from gpaw.new.calculation import (
+    ReuseWaveFunctionsError,
     check_atoms_too_close,
     check_atoms_too_close_to_boundary,
     write_atoms,
@@ -560,15 +561,6 @@ class CiderASECalculator(ASECalculator):
             xc = CiderMGGAFunctional(xc.xc, xc.grid, xc.xp)
         else:
             raise NotImplementedError
-
-    @trace
-    def create_new_calculation(self, atoms: Atoms) -> None:
-        with self.timer("Init"):
-            self._dft = CiderDFTCalculation.from_parameters(
-                atoms, self.params, self.comm, self.log
-            )
-            # self._fix_xc()
-        self._atoms = atoms.copy()
 
     def create_new_calculation_from_old(self, atoms: Atoms) -> None:
         with self.timer("Morph"):
