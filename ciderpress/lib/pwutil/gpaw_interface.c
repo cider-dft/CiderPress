@@ -44,6 +44,8 @@ static void mpi_ensure_finalized(void) {
 }
 
 // MPI initialization
+// NOTE: Use same mpi initialization as GPAW to avoid possible differences in
+// initialization
 void mpi_ensure_initialized(void) {
     int already_initialized = 1;
     int ierr = MPI_SUCCESS;
@@ -58,7 +60,7 @@ void mpi_ensure_initialized(void) {
 //         use_threads = 1;
 // #endif
 #ifdef _OPENMP
-        // use_threads = 1;
+        use_threads = 1;
 #endif
         printf("MPI USE THREADS %d\n", use_threads);
         if (!use_threads) {

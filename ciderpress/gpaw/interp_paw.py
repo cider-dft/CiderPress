@@ -199,7 +199,7 @@ class DiffPAWXCCorrection:
         def _interpc(func):
             g_new = _get_interpolation_coordinates(xcc.rgd, rgd.r_g, xcc.rgd.r_g.size)
             return interp1d(
-                np.arange(ng),
+                np.arange(xcc.rgd.r_g.size),
                 func,
                 kind="cubic",
             )(g_new)
