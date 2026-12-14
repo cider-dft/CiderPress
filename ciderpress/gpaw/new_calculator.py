@@ -1,3 +1,4 @@
+import gpaw
 import numpy as np
 from ase import Atoms
 from gpaw.dft import (
@@ -20,8 +21,7 @@ from gpaw.dft import (
     Symmetry,
 )
 from gpaw.mpi import world
-from gpaw.new import trace
-from gpaw.new.ase_interface import ASECalculator, DFTCalculation
+from gpaw.new import ase_interface, trace
 from gpaw.new.calculation import (
     ReuseWaveFunctionsError,
     check_atoms_too_close,
@@ -31,7 +31,6 @@ from gpaw.new.calculation import (
 from gpaw.new.xc import (
     Functional,
     GGAFunctional,
-    HybridXC,
     MGGAFunctional,
     OldXCFunctional,
     PWFDWaveFunctions,
@@ -39,9 +38,19 @@ from gpaw.new.xc import (
     UGDesc,
     zips,
 )
+from gpaw.xc.hybrid import HybridXC
 
 from ciderpress.gpaw.calculator import get_cider_functional
 from ciderpress.gpaw.cider_fft import add_gradient_correction
+
+# TODO remove this when we deprecate gpaw<=25 support
+if hasattr(ase_interface, "DFTCalculation"):
+    GPAW_VERSION_26 = False
+    DFTCalculation = ase_interface.DFTCalculation
+else:
+    GPAW_VERSION_26 = True
+    DFTCalculation = ase_interface.DFT
+ASECalculator = ase_interface.ASECalculator
 
 
 def read_gpw(
@@ -387,9 +396,17 @@ class CiderXC(XC):
 class CiderDFTCalculation(DFTCalculation):
     @classmethod
     def from_parameters(
-        cls, atoms: Atoms, params: Parameters, comm=None, log=None
+        cls,
+        atoms: Atoms,
+        params: Parameters,
+        comm=None,
+        log=None,
+        converge=True,
     ) -> DFTCalculation:
         """Create DFTCalculation object from parameters and atoms."""
+        if GPAW_VERSION_26:
+            return super().from_parameters(atoms, params, comm, log, converge)
+
         check_atoms_too_close(atoms)
         check_atoms_too_close_to_boundary(atoms)
 
@@ -418,6 +435,7 @@ class CiderDFTCalculation(DFTCalculation):
         potential, energies, _ = pot_calc.calculate_without_orbitals(
             density, kpt_band_comm=builder.communicators["D"]
         )
+        # potential, energies, _ = pot_calc.calculate_without_orbitals(density)
         ibzwfs = builder.create_ibz_wave_functions(basis_set, potential)
 
         if ibzwfs._wfs_u[0].has_eigs:
@@ -572,28 +590,13 @@ class CiderASECalculator(ASECalculator):
     def create_new_calculation(self, atoms: Atoms) -> None:
         with self.timer("Init"):
             self._dft = CiderDFTCalculation.from_parameters(
-                atoms, self.params, self.comm, self.log
+                atoms, self.params, self.comm, self.log, converge=False
             )
         self._atoms = atoms.copy()
 
     def new(self, **kwargs):
         kwargs = {**self.params.todict(), **kwargs}
         return CiderGPAW(**kwargs)
-
-
-"""
-class CiderDFTComponentsBuilder(DFTComponentsBuilder):
-    def __init__(self,
-                 atoms: Atoms,
-                 params: Parameters,
-                 *,
-                 log=None,
-                 comm=None):
-        super().__init__(atoms, params, log=log, comm=comm)
-        xcfunc = params.xc.functional(collinear=(self.ncomponents < 4),
-                                      atoms=self.atoms)
-        self.xc = create_functional(xcfunc, self.fine_grid, self.xp)
-"""
 
 
 class CiderParameters(Parameters):
@@ -612,6 +615,67 @@ class CiderParameters(Parameters):
         )
         builder.xc._setups = builder.setups
         return builder
+
+    def create_dft_calculation_components(
+        self, atoms: Atoms, comm: MPIComm | None = None, log=None
+    ) -> tuple:
+        check_atoms_too_close(atoms)
+        check_atoms_too_close_to_boundary(atoms)
+
+        if not isinstance(log, Logger):
+            log = Logger(log, comm or world)
+
+        builder = self.dft_component_builder(atoms, log=log)
+
+        basis_set = builder.create_basis_set()
+
+        # The SCF-loop has a Hamiltonian that has an fft-plan that is
+        # cached for later use, so best to create the SCF-loop first
+        # FIX this!
+        scf_loop = builder.create_scf_loop()
+
+        pot_calc = builder.create_potential_calculator()
+
+        density = builder.density_from_superposition(basis_set)
+        if len(atoms) == 0:
+            density.nt_sR.data[:] = 1.0
+        density.normalize(pot_calc.charge)
+
+        builder.xc._interpolate = pot_calc.interpolate
+        builder.xc.move(pot_calc.relpos_ac, builder.atomdist, density)
+
+        potential, energies, _ = pot_calc.calculate_without_orbitals(density)
+        ibzwfs = builder.create_ibz_wave_functions(basis_set, potential)
+
+        if ibzwfs._wfs_u[0].has_eigs:
+            nelectrons = density.nvalence - density.charge + pot_calc.charge
+            ibzwfs.calculate_occs(scf_loop.occ_calc, nelectrons)
+
+        if False:
+            density.update(ibzwfs, ked=pot_calc.xc.type == "MGGA")
+
+        write_atoms(atoms, builder.initial_magmom_av, builder.grid, log)
+        ibzwfs.summary(log)
+        log(density)
+        log(potential)
+        log(builder.setups)
+        log(scf_loop)
+        log(pot_calc)
+
+        if gpaw.dry_run:
+            raise SystemExit()
+
+        return (
+            ibzwfs,
+            density,
+            potential,
+            builder.setups,
+            scf_loop,
+            pot_calc,
+            log,
+            self,
+            energies,
+        )
 
 
 def CiderGPAW(

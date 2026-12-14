@@ -7,7 +7,7 @@ name = "ciderpress"
 dynamic = ["version"]
 description = "CiderPress: DFT Calculations with Machine-Learned XC Functionals"
 readme = "README.md"
-requires-python = ">=3.10,<3.13"
+requires-python = ">=3.10,<3.14"
 classifiers = [
   "Development Status :: 3 - Alpha",
   'Intended Audience :: Science/Research',
@@ -17,6 +17,7 @@ classifiers = [
   'Programming Language :: Python :: 3.10',
   'Programming Language :: Python :: 3.11',
   'Programming Language :: Python :: 3.12',
+  'Programming Language :: Python :: 3.13',
   'Topic :: Scientific/Engineering',
   'Operating System :: POSIX',
   'Operating System :: Unix',
@@ -29,8 +30,6 @@ authors = [{ name = "Kyle Bystrom", email = "kylebystrom@gmail.com" }]
 dependencies = [
   "ase>=3.22.0",
   "h5py>=3.6.0",
-  "interpolation>=2.2.7",
-  "numba>=0.60",
   "numpy>=1.20",
   "pyscf>=2.6",
   "pyyaml",

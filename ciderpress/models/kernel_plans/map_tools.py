@@ -22,7 +22,7 @@ from itertools import combinations
 
 import numpy as np
 import pyscf.lib
-from interpolation.splines import UCGrid, filter_cubic
+from scipy.interpolate import make_interp_spline
 
 from ciderpress.models.kernels import (
     DiffAdditiveMixin,
@@ -39,6 +39,55 @@ from ciderpress.models.kernels import (
 Script for mapping a CIDER GP to a cubic spline.
 Requires an input DFTGPR object, stored in joblib format.
 """
+
+
+def _check_grid(*args):
+    """
+    Replacement for UCGrid in interpolation module.
+    Check the types of the dimensional arguments
+    and return args as a tuple.
+    """
+    for a in args:
+        assert numba.typeof(a) == tt
+        if not isinstance(a[0], float):
+            raise ValueError("Float required for dim[0].")
+        if not isinstance(a[1], float):
+            raise ValueError("Float required for dim[1].")
+        if not isinstance(a[2], int):
+            raise ValueError("Int required for dim[2].")
+        if not (a[0] < a[1]):
+            raise ValueError("dim[1] must be greater than dim[0].")
+        if a[2] <= 1:
+            raise ValueError("dim[2] must be greater than 1.")
+    return tuple(args)
+
+
+def _make_knots(grids):
+    ts = []
+    for grid in grids:
+        diff = (grid[1] - grid[0]) / (grid[2] - 1)
+        t = diff * np.arange(-3, grid[2] + 3) + grid[0]
+        ts.append(t)
+    return tuple(ts)
+
+
+def _make_nd_cubic_spline(grid, y, bc_type):
+    ts = _make_knots(grid)
+    nd = len(ts)
+    print(y.ndim, nd)
+    assert y.ndim == nd
+    assert len(ts) == nd
+    assert isinstance(bc_type, tuple) and len(bc_type) == 2
+    xs = get_x_grids(ts, bc_type)
+    if y.shape != tuple([x.size for x in xs]):
+        print(y.shape, [x.size for x in xs])
+        raise ValueError
+    for dim in range(nd):
+        spline = make_interp_spline(
+            xs[dim], y, k=3, t=ts[dim], bc_type="natural", axis=dim, check_finite=True
+        )
+        y = spline.c
+    return y.T
 
 
 def get_dim(x, length_scale, density=6, buff=0.0, bound=None, max_ngrid=None):
@@ -61,17 +110,17 @@ def project_kernel_onto_grid(alpha, k0s, dims):
         raise ValueError("Kernel is constant!")
     elif N == 1:
         fps = np.dot(alpha, k0s[0])
-        sgd = UCGrid(dims[0])
+        sgd = _check_grid(dims[0])
     elif N == 2:
         k = np.einsum("ni,nj->nij", k0s[0], k0s[1])
-        sgd = UCGrid(dims[0], dims[1])
+        sgd = _check_grid(dims[0], dims[1])
         fps = np.einsum("n,nij->ij", alpha, k)
     elif N == 3:
         fps = 0
         for p0, p1 in pyscf.lib.prange(0, len(k0s[0]), 200):
             k = np.einsum("ni,nj,nk->nijk", k0s[0][p0:p1], k0s[1][p0:p1], k0s[2][p0:p1])
             fps += np.einsum("n,nijk->ijk", alpha[p0:p1], k)
-        sgd = UCGrid(dims[0], dims[1], dims[2])
+        sgd = _check_grid(dims[0], dims[1], dims[2])
     elif N == 4:
         fps = 0
         for p0, p1 in pyscf.lib.prange(0, len(k0s[0]), 20):
@@ -85,7 +134,7 @@ def project_kernel_onto_grid(alpha, k0s, dims):
             fps += np.einsum("n,nijkl->ijkl", alpha[p0:p1], k)
         # k = np.einsum('ni,nj,nk,nl->nijkl', k0s[0], k0s[1], k0s[2], k0s[3])
         # funcps.append(np.einsum('n,nijkl->ijkl', alpha, k))
-        sgd = UCGrid(dims[0], dims[1], dims[2], dims[3])
+        sgd = _check_grid(dims[0], dims[1], dims[2], dims[3])
     else:
         raise ValueError("Order too high!")
     return fps, sgd
@@ -145,7 +194,7 @@ def get_mapped_gp_evaluator_simple(
     ind_sets = [inds]
     funcps = [funcp]
     spline_grids = [spline_gd]
-    coeff_sets = [filter_cubic(spline_grids[0], funcps[0])]
+    coeff_sets = [_make_nd_cubic_spline(spline_grids[0], funcps[0])]
     return scale, ind_sets, spline_grids, coeff_sets
 
 
@@ -232,7 +281,7 @@ def get_mapped_gp_evaluator_additive(
 
     coeff_sets = []
     for i in range(len(funcps)):
-        coeff_sets.append(filter_cubic(spline_grids[i], funcps[i]))
+        coeff_sets.append(_make_nd_cubic_spline(spline_grids[i], funcps[i]))
 
     if len(sinds) == 0:
         scale = scale[1:]

@@ -22,12 +22,6 @@ import ctypes
 
 import numpy as np
 import yaml
-from interpolation.splines.eval_cubic_numba import (
-    vec_eval_cubic_splines_G_1,
-    vec_eval_cubic_splines_G_2,
-    vec_eval_cubic_splines_G_3,
-    vec_eval_cubic_splines_G_4,
-)
 
 from ciderpress.lib import load_library
 from ciderpress.models.kernels import (
@@ -40,32 +34,71 @@ from ciderpress.models.kernels import (
 libcider = load_library("libmcider")
 
 
-def get_vec_eval(grid, coeffs, X, N):
-    """
-    Call the numba-accelerated spline evaluation routines from the
-    interpolation package. Also returns derivatives
-
-    Args:
-        grid: start and end points + number of grids in each dimension
-        coeffs: coefficients of the spline
-        X: coordinates to interpolate
-        N: dimension of the interpolation (between 1 and 4, inclusive)
-    """
-    coeffs = np.expand_dims(coeffs, coeffs.ndim)
-    y = np.zeros((X.shape[0], 1))
-    dy = np.zeros((X.shape[0], N, 1))
-    a_, b_, orders = zip(*grid)
-    if N == 1:
-        vec_eval_cubic_splines_G_1(a_, b_, orders, coeffs, X, y, dy)
-    elif N == 2:
-        vec_eval_cubic_splines_G_2(a_, b_, orders, coeffs, X, y, dy)
-    elif N == 3:
-        vec_eval_cubic_splines_G_3(a_, b_, orders, coeffs, X, y, dy)
-    elif N == 4:
-        vec_eval_cubic_splines_G_4(a_, b_, orders, coeffs, X, y, dy)
+def _eval_spline_01(X, grid, coeff):
+    assert coeff.flags.c_contiguous
+    assert X.flags.c_contiguous
+    nd = len(grid)
+    assert X.ndim == 2
+    assert X.shape[0] == nd
+    assert coeff.ndim == nd
+    ns = X.shape[1]
+    Y = np.empty(ns)
+    DY = np.empty((nd, ns))
+    args = []
+    for x in X:
+        args.append(x.ctypes)
+    args.append(Y.ctypes)
+    for dy in DY:
+        args.append(dy.ctypes)
+    for g in grid:
+        args.append(ctypes.c_double(g[0]))
+        args.append(ctypes.c_double(g[1]))
+        args.append(ctypes.c_int(g[2]))
+    args.append(coeff.ctypes)
+    args.append(ctypes.c_size_t(ns))
+    if nd == 1:
+        libcider.eval_1d_spline_01(*args)
+    elif nd == 2:
+        libcider.eval_2d_spline_01(*args)
+    elif nd == 3:
+        libcider.eval_3d_spline_01(*args)
     else:
-        raise ValueError("invalid dimension N")
-    return np.squeeze(y, -1), np.squeeze(dy, -1)
+        raise ValueError
+    return Y, DY
+
+
+def _eval_spline_0(X, grid, coeff):
+    assert coeff.flags.c_contiguous
+    assert X.flags.c_contiguous
+    nd = len(grid)
+    assert X.ndim == 2
+    assert X.shape[0] == nd
+    assert coeff.ndim == nd
+    ns = X.shape[1]
+    Y = np.empty(ns)
+    args = []
+    for x in X:
+        args.append(x.ctypes)
+    args.append(Y.ctypes)
+    for g in grid:
+        args.append(ctypes.c_double(g[0]))
+        args.append(ctypes.c_double(g[1]))
+        args.append(ctypes.c_int(g[2]))
+    args.append(coeff.ctypes)
+    args.append(ctypes.c_size_t(ns))
+    if nd == 1:
+        libcider.eval_1d_spline_0(*args)
+    elif nd == 2:
+        libcider.eval_2d_spline_0(*args)
+    elif nd == 3:
+        libcider.eval_3d_spline_0(*args)
+    else:
+        raise ValueError
+    return Y
+
+
+def get_vec_eval(grid, coeff, X):
+    return _eval_spline_01(X, grid, coeff)
 
 
 class XCEvalSerializable:
@@ -393,9 +426,9 @@ class SplineSetEvaluator(FuncEvaluator, XCEvalSerializable):
         rather than writing them from scratch.
 
         Args:
-            X1:
-            res:
-            dres:
+            X1: The input descriptor
+            res: The output of the fevals
+            dres: The derivative of the output with respect to X1
 
         Returns:
 
@@ -410,13 +443,15 @@ class SplineSetEvaluator(FuncEvaluator, XCEvalSerializable):
             dres = np.zeros(X1.shape)
         elif dres.shape != X1.shape:
             raise ValueError
+        X1C = X1.T
+        if not X1C.flags.c_contiguous:
+            X1C = np.ascontiguousarray(X1C)
         for t in range(self.nterms):
             ind_set = self.ind_sets[t]
-            y, dy = get_vec_eval(
-                self.spline_grids[t], self.coeff_sets[t], X1[:, ind_set], len(ind_set)
-            )
+            Xslice = X1C[ind_set, :]
+            y, dy = get_vec_eval(self.spline_grids[t], self.coeff_sets[t], Xslice)
             res[:] += y * self.scale[t]
-            dres[:, ind_set] += dy * self.scale[t]
+            dres[:, ind_set] += dy.T * self.scale[t]
         return res, dres
 
     def to_dict(self):
