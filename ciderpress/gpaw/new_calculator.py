@@ -36,7 +36,6 @@ from gpaw.new.xc import (
     UGArray,
     UGDesc,
 )
-from gpaw.utilities.timing import simpletimer
 from gpaw.xc.hybrid import HybridXC
 
 from ciderpress.gpaw.calculator import get_cider_functional
@@ -46,15 +45,27 @@ from ciderpress.gpaw.cider_fft import add_gradient_correction
 if hasattr(ase_interface, "DFTCalculation"):
     GPAW_VERSION_26 = False
     DFTCalculation = ase_interface.DFTCalculation
+    import time
+
     from gpaw.dft import Extension
     from gpaw.new.xc import _taut
 
     ExtensionInput = Sequence[Extension]
+
+    def simpletimer():
+        starttime = time.time()
+
+        def stop():
+            return time.time() - starttime
+
+        return stop
+
 else:
     GPAW_VERSION_26 = True
     DFTCalculation = ase_interface.DFT
     from gpaw.dft import ExtensionInput
     from gpaw.new.xc import _taut
+    from gpaw.utilities.timing import simpletimer
 ASECalculator = ase_interface.ASECalculator
 
 
