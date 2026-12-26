@@ -728,13 +728,13 @@ class SLNMap(FeatureNormalizer):
         return 1
 
     def fill_feat_(self, y, x):
-        rho = x[self.i]
+        rho = np.maximum(0, x[self.i])
         const = 3.0 * self.gamma / (4 * np.pi)
         rss = (1 + const * rho) ** (-1.0 / 3)
         y[:] = rss
 
     def fill_deriv_(self, dfdx, dfdy, x):
-        rho = x[self.i]
+        rho = np.maximum(0, x[self.i])
         const = 3.0 * self.gamma / (4 * np.pi)
         dfdx[self.i] -= dfdy * const / 3.0 * (1 + const * rho) ** (-4.0 / 3)
 
@@ -1134,24 +1134,18 @@ class OmegaMap(FeatureNormalizer):
             if x.size == 0:
                 raise ValueError("x is a zero-size array")
 
-            n = x[self.i_n]
-            input_s = x[self.i_s]  # sigma (NST) or s² (NPA)
-            input_alpha = x[self.i_alpha]  # tau (NST) or alpha (NPA)
+            n = x[self.i_n].copy()
+            input_s = x[self.i_s].copy()  # sigma (NST) or s² (NPA)
+            input_alpha = x[self.i_alpha].copy()  # tau (NST) or alpha (NPA)
 
             if n.size == 0 or input_s.size == 0 or input_alpha.size == 0:
                 raise ValueError("n, input_s, or input_alpha is a zero-size array")
 
             # NaN/zero value handling
-            n_nan_mask = np.isnan(n)
-            n_zero_mask = n == 0
-            s_nan_mask = np.isnan(input_s)
-            alpha_nan_mask = np.isnan(input_alpha)
-
-            n = np.abs(n)
-            n[n_nan_mask | n_zero_mask] = 1e-10
-
-            input_s[s_nan_mask] = 0
-            input_alpha[alpha_nan_mask] = 0
+            n_is_small = np.isnan(n) | (n < 1e-10)
+            n[n_is_small] = 1e-10
+            input_s[n_is_small] = 0.0
+            input_alpha[n_is_small] = 0.0
 
             # use simplified formula for NST mode
             if self.slmode == "nst":
@@ -1180,7 +1174,9 @@ class OmegaMap(FeatureNormalizer):
             y[:] = 0
 
     def fill_deriv_(self, dfdx, dfdy, x):
-        n = np.maximum(np.abs(x[self.i_n]), 1e-10)
+        n = x[self.i_n].copy()
+        n_is_small = np.isnan(n) | (n < 1e-10)
+        n[n_is_small] = 1e-10
 
         if self.slmode == "nst":
             # use simplified formula for NST mode
@@ -1199,10 +1195,6 @@ class OmegaMap(FeatureNormalizer):
             df_domega = self.c * dfdy / denom
 
             # calculate various powers
-            # n_pow_1_3 = np.power(n, 1.0 / 3, where=n > 1e-10)
-            # n_pow_2_3 = np.power(n, 2.0 / 3, where=n > 1e-10)
-            # n_pow_5_3 = np.power(n, 5.0 / 3, where=n > 1e-10)
-            # n_pow_8_3 = np.power(n, 8.0 / 3, where=n > 1e-10)
             n_pow_1_3 = n ** (1.0 / 3)
             n_pow_2_3 = n_pow_1_3 * n_pow_1_3
             n_pow_5_3 = n_pow_2_3 * n
@@ -1220,11 +1212,11 @@ class OmegaMap(FeatureNormalizer):
             dinnerterm_dtau = self.C / (self.CFC * n_pow_5_3)
             domega_dtau = (1.0 / (2.0 * omega)) * n_pow_2_3 * dinnerterm_dtau
 
+            df_domega[n_is_small] = 0.0
+
             # chain rule (note: df_domega already contains dfdy, so domega_* does not contain dfdy)
             dfdx[self.i_n] += df_domega * domega_dn
-            # dfdx[self.i_s] is not updated (∂ω/∂σ = 0)
             dfdx[self.i_alpha] += df_domega * domega_dtau
-
         else:
             # NPA mode: original implementation
             input_s = np.clip(x[self.i_s], -1e10, 1e10)

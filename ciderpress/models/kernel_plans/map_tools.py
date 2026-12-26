@@ -48,7 +48,6 @@ def _check_grid(*args):
     and return args as a tuple.
     """
     for a in args:
-        assert numba.typeof(a) == tt
         if not isinstance(a[0], float):
             raise ValueError("Float required for dim[0].")
         if not isinstance(a[1], float):
@@ -71,6 +70,10 @@ def _make_knots(grids):
     return tuple(ts)
 
 
+def _get_x_grids(ts, bc_type):
+    return [t[2 + bc_type[0] : -2 - bc_type[1]] for t in ts]
+
+
 def _make_nd_cubic_spline(grid, y, bc_type):
     ts = _make_knots(grid)
     nd = len(ts)
@@ -78,7 +81,7 @@ def _make_nd_cubic_spline(grid, y, bc_type):
     assert y.ndim == nd
     assert len(ts) == nd
     assert isinstance(bc_type, tuple) and len(bc_type) == 2
-    xs = get_x_grids(ts, bc_type)
+    xs = _get_x_grids(ts, bc_type)
     if y.shape != tuple([x.size for x in xs]):
         print(y.shape, [x.size for x in xs])
         raise ValueError

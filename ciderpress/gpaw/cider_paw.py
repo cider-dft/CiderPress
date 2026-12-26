@@ -678,7 +678,8 @@ class CiderMGGAPASDW(CiderPASDW_MPRoutines, CiderMGGA):
         return d
 
     def add_forces(self, F_av):
-        MGGA.add_forces(self, F_av)
+        if not self.new_gpaw:
+            MGGA.add_forces(self, F_av)
         CiderPASDW_MPRoutines.add_forces(self, F_av)
 
     def set_positions(self, spos_ac):
@@ -767,7 +768,7 @@ class CiderMGGAPASDW(CiderPASDW_MPRoutines, CiderMGGA):
         self.world.sum(stress1_vv, 0)
         self.world.broadcast(stress1_vv, 0)
         # if self.world.rank != 0:
-        #    stress1_vv[:] = 0.0
+        #     stress1_vv[:] = 0.0
 
         e_g[:] = 0.0
         vt_sg[:] = 0.0
