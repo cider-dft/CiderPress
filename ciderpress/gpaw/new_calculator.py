@@ -6,7 +6,6 @@ from gpaw.dft import (
     PARAMETER_NAMES,
     XC,
     Eigensolver,
-    ExtensionInput,
     KptsType,
     Logger,
     Mixer,
@@ -47,10 +46,14 @@ from ciderpress.gpaw.cider_fft import add_gradient_correction
 if hasattr(ase_interface, "DFTCalculation"):
     GPAW_VERSION_26 = False
     DFTCalculation = ase_interface.DFTCalculation
+    from gpaw.dft import Extension
     from gpaw.new.xc import _taut
+
+    ExtensionInput = Sequence[Extension]
 else:
     GPAW_VERSION_26 = True
     DFTCalculation = ase_interface.DFT
+    from gpaw.dft import ExtensionInput
     from gpaw.new.xc import _taut
 ASECalculator = ase_interface.ASECalculator
 
@@ -912,11 +915,9 @@ def CiderGPAW(
     # Sorry about the following mess, but it will become a lot simpler
     # in the near future!
     params = None
-    _use_old_if_reading_new_fails = False
     if legacy_gpaw is None:
         can, params = _can_use_new(filename, kwargs)
         legacy_gpaw = not can
-        _use_old_if_reading_new_fails = True
 
     if legacy_gpaw:
         from gpaw.old.calculator import GPAW as OldGPAW
