@@ -16,7 +16,7 @@ configure_file(
 
 if (HAVE_MPI)
   target_link_libraries(pwutil PRIVATE MPI::MPI_C)
-  target_sources(pwutil PRIVATE nldf_fft_mpi.c gpaw_interface.c)
+  target_sources(pwutil PRIVATE nldf_fft_mpi.c gpaw_interface.c nldf_fft_serial.c)
 else()
   target_sources(pwutil PRIVATE nldf_fft_serial.c)
 endif()

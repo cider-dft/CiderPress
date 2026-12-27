@@ -27,7 +27,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-void ciderpw_setup_reciprocal_vectors(ciderpw_data data) {
+void ciderpw_setup_reciprocal_vectors_serial(ciderpw_data data) {
     int N0, N1, N2;
     int N1glob, N0glob, N2glob;
     int kindex;
@@ -102,7 +102,6 @@ void ciderpw_init_serial(ciderpw_data data, int nalpha, int nbeta,
     fftw_alloc_size = data->icell.Nglobal[0] * data->icell.Nglobal[1] *
                       data->icell.Nglobal[2] * data->kernel.work_size;
     assert(fftw_alloc_size % data->kernel.work_size == 0);
-    // data->work_ska = fftw_alloc_complex(fftw_alloc_size);
     // NOTE this assumes that FFTs are double precision.
     data->work_ska = alloc_fft_array(fftw_alloc_size * sizeof(double complex));
     data->work_array_size = fftw_alloc_size;
@@ -120,31 +119,12 @@ void ciderpw_init_serial(ciderpw_data data, int nalpha, int nbeta,
     }
     initialize_fft_plan(data->plan_g2k, data->work_ska, NULL);
     initialize_fft_plan(data->plan_k2g, data->work_ska, NULL);
-    /*
-    if (data->fft_type == CIDERPW_R2C) {
-        data->plan_g2k = fftw_plan_many_dft_r2c(
-            3, plan_dims, data->kernel.work_size, (double *)data->work_ska,
-            NULL, data->kernel.work_size, 1, data->work_ska, NULL,
-            data->kernel.work_size, 1, FFTW_ESTIMATE);
-        data->plan_k2g = fftw_plan_many_dft_c2r(
-            3, plan_dims, data->kernel.work_size, data->work_ska, NULL,
-            data->kernel.work_size, 1, (double *)data->work_ska, NULL,
-            data->kernel.work_size, 1, FFTW_ESTIMATE);
-    } else {
-        data->plan_g2k = fftw_plan_many_dft(
-            3, plan_dims, data->kernel.work_size, data->work_ska, NULL,
-            data->kernel.work_size, 1, data->work_ska, NULL,
-            data->kernel.work_size, 1, FFTW_FORWARD, FFTW_ESTIMATE);
-        data->plan_k2g = fftw_plan_many_dft(
-            3, plan_dims, data->kernel.work_size, data->work_ska, NULL,
-            data->kernel.work_size, 1, data->work_ska, NULL,
-            data->kernel.work_size, 1, FFTW_BACKWARD, FFTW_ESTIMATE);
-    }
-    */
     assert(data->plan_g2k != NULL);
     assert(data->plan_k2g != NULL);
     ciderpw_allocate_buffers(data);
-    ciderpw_setup_reciprocal_vectors(data);
+    ciderpw_setup_reciprocal_vectors_serial(data);
+
+    data->has_mpi = 0;
 }
 
 void ciderpw_g2k_serial(ciderpw_data data) { execute_fft_plan(data->plan_g2k); }

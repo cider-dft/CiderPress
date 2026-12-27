@@ -80,10 +80,9 @@ struct ciderpw_data_obj {
     // to reuse this struct for SDMX or R3.5, which will have c2c tranforms.
 #if HAVE_MPI
     mpi_fft3d_plan_t *plan;
-#else
+#endif
     fft_plan_t *plan_g2k;
     fft_plan_t *plan_k2g;
-#endif
 
     int nk;
     double *k2_G;
@@ -95,6 +94,7 @@ struct ciderpw_data_obj {
     size_t work_array_size;
 
     int errorcode;
+    int has_mpi;
 };
 
 typedef struct ciderpw_data_obj *ciderpw_data;

@@ -49,7 +49,7 @@ void ciderpw_all_gatherv_from_gpaw(PyObject *gpaw_mpi_obj, double *sendbuf,
                    MPI_DOUBLE, mpi_comm);
 }
 
-void ciderpw_setup_reciprocal_vectors(ciderpw_data data) {
+void ciderpw_setup_reciprocal_vectors_mpi(ciderpw_data data) {
     int N0, N1, N2;
     int N1glob, N0glob, N2glob;
     int kindex;
@@ -96,77 +96,6 @@ void ciderpw_setup_reciprocal_vectors(ciderpw_data data) {
     }
 }
 
-/*
-void ciderpw_init_mpi(ciderpw_data data, MPI_Comm mpi_comm, int nalpha,
-                      int nbeta, double *norms_ab, double *expnts_ab) {
-    fftw_mpi_init();
-    ciderpw_set_communicator(data, mpi_comm);
-
-    const ptrdiff_t plan_dims[3] = {
-        data->cell.Nglobal[0], data->cell.Nglobal[1], data->cell.Nglobal[2]};
-    ptrdiff_t local_size_dims[3];
-    ptrdiff_t fftw_alloc_size;
-    data->kLDA = data->icell.Nglobal[2];
-    data->gLDA = 2 * data->kLDA;
-    local_size_dims[0] = data->cell.Nglobal[0];
-    local_size_dims[1] = data->cell.Nglobal[1];
-    local_size_dims[2] = data->kLDA;
-    data->fft_type = CIDERPW_R2C;
-
-    ptrdiff_t fftw_xsize, fftw_xstart, fftw_ysize, fftw_ystart;
-    ciderpw_setup_kernel(data, nalpha, nbeta, norms_ab, expnts_ab);
-
-    fftw_alloc_size = fftw_mpi_local_size_many_transposed(
-        3, local_size_dims, data->kernel.work_size, FFTW_MPI_DEFAULT_BLOCK,
-        FFTW_MPI_DEFAULT_BLOCK, data->mpi_comm, &fftw_xsize, &fftw_xstart,
-        &fftw_ysize, &fftw_ystart);
-    data->cell.Nlocal[0] = fftw_xsize;
-    data->cell.Nlocal[1] = data->cell.Nglobal[1];
-    data->cell.Nlocal[2] = data->cell.Nglobal[2];
-    data->cell.offset[0] = fftw_xstart;
-    data->cell.offset[1] = 0;
-    data->cell.offset[2] = 0;
-
-    data->icell.Nlocal[0] = data->icell.Nglobal[0];
-    data->icell.Nlocal[1] = fftw_ysize;
-    data->icell.Nlocal[2] = data->icell.Nglobal[2];
-    data->icell.offset[0] = 0;
-    data->icell.offset[1] = fftw_ystart;
-    data->icell.offset[2] = 0;
-
-    assert(fftw_alloc_size % data->kernel.work_size == 0);
-    data->work_ska = fftw_alloc_complex(fftw_alloc_size);
-    data->work_array_size = fftw_alloc_size;
-
-    if (data->fft_type == CIDERPW_R2C) {
-        data->plan_g2k = fftw_mpi_plan_many_dft_r2c(
-            3, plan_dims, data->kernel.work_size, FFTW_MPI_DEFAULT_BLOCK,
-            FFTW_MPI_DEFAULT_BLOCK, (double *)data->work_ska, data->work_ska,
-            data->mpi_comm, FFTW_ESTIMATE | FFTW_MPI_TRANSPOSED_OUT);
-        data->plan_k2g = fftw_mpi_plan_many_dft_c2r(
-            3, plan_dims, data->kernel.work_size, FFTW_MPI_DEFAULT_BLOCK,
-            FFTW_MPI_DEFAULT_BLOCK, data->work_ska, (double *)data->work_ska,
-            data->mpi_comm, FFTW_ESTIMATE | FFTW_MPI_TRANSPOSED_IN);
-    } else {
-        data->plan_g2k = fftw_mpi_plan_many_dft(
-            3, plan_dims, data->kernel.work_size, FFTW_MPI_DEFAULT_BLOCK,
-            FFTW_MPI_DEFAULT_BLOCK, data->work_ska, data->work_ska,
-            data->mpi_comm, FFTW_FORWARD,
-            FFTW_ESTIMATE | FFTW_MPI_TRANSPOSED_OUT);
-        data->plan_k2g = fftw_mpi_plan_many_dft(
-            3, plan_dims, data->kernel.work_size, FFTW_MPI_DEFAULT_BLOCK,
-            FFTW_MPI_DEFAULT_BLOCK, data->work_ska, data->work_ska,
-            data->mpi_comm, FFTW_BACKWARD,
-            FFTW_ESTIMATE | FFTW_MPI_TRANSPOSED_IN);
-    }
-
-    assert(data->plan_g2k != NULL);
-    assert(data->plan_k2g != NULL);
-    ciderpw_allocate_buffers(data);
-    ciderpw_setup_reciprocal_vectors(data);
-}
-*/
-
 void ciderpw_init_mpi(ciderpw_data data, MPI_Comm mpi_comm, int nalpha,
                       int nbeta, double *norms_ab, double *expnts_ab) {
     // fftw_mpi_init();
@@ -205,7 +134,9 @@ void ciderpw_init_mpi(ciderpw_data data, MPI_Comm mpi_comm, int nalpha,
     data->work_array_size = data->plan->work_array_size;
 
     ciderpw_allocate_buffers(data);
-    ciderpw_setup_reciprocal_vectors(data);
+    ciderpw_setup_reciprocal_vectors_mpi(data);
+
+    data->has_mpi = 1;
 }
 
 void ciderpw_init_mpi_from_gpaw(ciderpw_data data, PyObject *gpaw_comm,

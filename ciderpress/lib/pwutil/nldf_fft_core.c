@@ -27,17 +27,9 @@
 #include <string.h>
 #if HAVE_MPI
 #include "nldf_fft_mpi.h"
-#else
+#endif
 #include "nldf_fft_serial.h"
-#endif
 
-#if HAVE_MPI
-#define CIDERPW_G2K ciderpw_g2k_mpi
-#define CIDERPW_K2G ciderpw_k2g_mpi
-#else
-#define CIDERPW_G2K ciderpw_g2k_serial
-#define CIDERPW_K2G ciderpw_k2g_serial
-#endif
 #define MIN(X, Y) ((X) < (Y) ? (X) : (Y))
 #define MAX(X, Y) ((X) > (Y) ? (X) : (Y))
 
@@ -56,21 +48,28 @@ void ciderpw_nullify(ciderpw_data data) {
 
 void ciderpw_finalize(ciderpw_data *cider) {
     ciderpw_data data = cider[0];
+    if (data->has_mpi) {
 #if HAVE_MPI
-    if (data->plan != NULL) {
-        free_mpi_fft3d_plan(data->plan);
-    }
+        if (data->plan != NULL) {
+            free_mpi_fft3d_plan(data->plan);
+        }
 #else
-    if (data->plan_g2k != NULL) {
-        free_fft_plan(data->plan_g2k);
-    }
-    if (data->plan_k2g != NULL) {
-        free_fft_plan(data->plan_k2g);
-    }
-    if (data->work_ska != NULL) {
-        free_fft_array(data->work_ska);
-    }
+        // This should be an unreachable state
+        // because HAVE_MPI is required for has_mpi=1.
+        // TODO handle this error more gracefully.
+        exit(-1);
 #endif
+    } else {
+        if (data->plan_g2k != NULL) {
+            free_fft_plan(data->plan_g2k);
+        }
+        if (data->plan_k2g != NULL) {
+            free_fft_plan(data->plan_k2g);
+        }
+        if (data->work_ska != NULL) {
+            free_fft_array(data->work_ska);
+        }
+    }
     free(data->kernel.expnts_ab);
     free(data->kernel.expnts_ba);
     free(data->kernel.norms_ab);
@@ -415,35 +414,61 @@ void ciderpw_convolution_bwd(ciderpw_data data) {
     free(kernel_ab);
 }
 
+static inline void _ciderpw_g2k(ciderpw_data data) {
+    if (data->has_mpi) {
+#if HAVE_MPI
+        ciderpw_g2k_mpi(data);
+#else
+        // TODO handle this case more cleanly
+        exit(-1);
+#endif
+    } else {
+        ciderpw_g2k_serial(data);
+    }
+}
+
+static inline void _ciderpw_k2g(ciderpw_data data) {
+    if (data->has_mpi) {
+#if HAVE_MPI
+        ciderpw_k2g_mpi(data);
+#else
+        // TODO handle this case more cleanly
+        exit(-1);
+#endif
+    } else {
+        ciderpw_k2g_serial(data);
+    }
+}
+
 void ciderpw_g2k_v2(ciderpw_data data, double complex *arr) {
     for (size_t index = 0; index < data->work_array_size; index++) {
         data->work_ska[index] = arr[index];
     }
-    CIDERPW_G2K(data);
+    _ciderpw_g2k(data);
     for (size_t index = 0; index < data->work_array_size; index++) {
         arr[index] = data->work_ska[index];
     }
 }
 
 void ciderpw_compute_features(ciderpw_data data) {
-    CIDERPW_G2K(data);
+    _ciderpw_g2k(data);
     ciderpw_convolution_fwd(data);
-    CIDERPW_K2G(data);
+    _ciderpw_k2g(data);
 }
 
 void ciderpw_compute_potential(ciderpw_data data) {
-    CIDERPW_G2K(data);
+    _ciderpw_g2k(data);
     ciderpw_convolution_bwd(data);
-    CIDERPW_K2G(data);
+    _ciderpw_k2g(data);
 }
 
 void ciderpw_convolution_potential_and_stress(ciderpw_data data,
                                               double *stress_vv,
                                               double complex *theta_gq) {
-    CIDERPW_G2K(data);
+    _ciderpw_g2k(data);
     ciderpw_convolution_stress(data, stress_vv, theta_gq);
     ciderpw_convolution_bwd(data);
-    CIDERPW_K2G(data);
+    _ciderpw_k2g(data);
 }
 
 void ciderpw_eval_feature_vj(ciderpw_data data, double *feat_g, double *p_gq) {

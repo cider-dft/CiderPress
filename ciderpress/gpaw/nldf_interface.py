@@ -154,7 +154,7 @@ class LibCiderPW:
         """
         Check whether libpwutil.so was compiled with MPI support.
         """
-        return bool(int(pwutil.ciderpw_has_mpi()))
+        return bool(int(pwutil.ciderpw_has_mpi())) and self.comm.size > 1
 
     def __del__(self):
         """

@@ -770,11 +770,10 @@ class CiderASECalculator(ASECalculator):
         self._atoms = atoms.copy()
 
     def new(self, **kwargs):
-        kwargs = {**self.params.todict(), **kwargs}
-        return CiderGPAW(**kwargs)
-
-    def new(self, **kwargs):
-        kwargs = {"communicator": self.comm, **self.params.todict(), **kwargs}
+        if GPAW_VERSION_26:
+            kwargs = {"communicator": self.comm, **self.params.todict(), **kwargs}
+        else:
+            kwargs = {**self.params.todict(), **kwargs}
         return CiderGPAW(**kwargs)
 
 
