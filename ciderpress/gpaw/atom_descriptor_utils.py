@@ -222,7 +222,7 @@ class PAWCiderFeatContribs(PAWCiderContribs):
         return rho_sxg, drhodf_oxg
 
     def get_paw_atom_contribs_occd(self, p_o, rho_sxg, drhodf_oxg):
-        nspin = self.nspin
+        nspin = len(rho_sxg)
         norb = len(p_o)
         assert len(rho_sxg) == nspin
         x_gq = self.grids_indexer.empty_gq(nalpha=self.plan.nalpha)
@@ -302,9 +302,8 @@ class PASDWCiderFeatureKernel(FastPASDWCiderKernel):
     PAWCiderContribs = PAWCiderFeatContribs
 
     def initialize_more_things(self, setups=None):
-        self.nspin = self.dens.nt_sg.shape[0]
         if setups is None:
-            setups = self.dens.setups
+            setups = self.setups
         for setup in setups:
             setup.cider_contribs = None
         super().initialize_more_things(setups=setups)

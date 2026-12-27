@@ -911,8 +911,6 @@ def CiderGPAW(
     object_hooks:
         Dictionart of hook-functions to create custom parameter-objects.
     """
-    from gpaw.dft import _can_use_new
-
     if mode is None:
         del mode
 
@@ -927,6 +925,8 @@ def CiderGPAW(
     # TODO the below logic is a bit of a mess. After some more GPAW updates,
     # and removal of GPAW <= 25 support, we can fix it.
     if GPAW_VERSION_26:
+        from gpaw.dft import _can_use_new
+
         params = None
         if legacy_gpaw is None:
             can, params = _can_use_new(filename, kwargs)
