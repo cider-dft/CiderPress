@@ -970,7 +970,8 @@ def _initialize_gga_feat(self, density, hamiltonian, wfs):
     self.wfs = wfs
     self.atomdist = hamiltonian.atomdist
     self.setups = hamiltonian.setups
-    self.atom_partition = self.get_D_asp().partition
+    if not hasattr(self, "atom_partition") or self.atom_partition is None:
+        self.atom_partition = self.get_D_asp().partition
     self._hamiltonian = hamiltonian
     if (not hasattr(hamiltonian, "xc_redistributor")) or (
         hamiltonian.xc_redistributor is None

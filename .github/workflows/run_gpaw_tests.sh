@@ -7,4 +7,4 @@ export PYTHONPATH
 ulimit -s 20000
 
 echo "GPAW TEST 1"
-PYTHONHASHSEED=0 gdb -batch -ex=r -ex=where --args python -m pytest -s -c pytest_mpi.ini ciderpress/gpaw
+PYTHONHASHSEED=0 python -m pytest -s -c pytest_mpi.ini ciderpress/gpaw

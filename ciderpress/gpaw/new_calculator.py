@@ -50,7 +50,7 @@ if hasattr(ase_interface, "DFTCalculation"):
     from gpaw.dft import Extension
     from gpaw.new.xc import _taut
 
-    ExtensionInput = Sequence[Extension]
+    ExtensionInput = Extension
 
     def simpletimer():
         starttime = time.time()
@@ -893,7 +893,9 @@ def CiderGPAW(
     external=None,
     background_charge=None,
 ) -> CiderASECalculator:
-    """Create ASE-compatible GPAW calculator.
+    """Create ASE-compatible GPAW calculator. Note: This is a copy of the
+    GPAW initializer function from GPAW, modified to initialize a
+    CIDER GPAW object.
 
     See :class:`gpaw.dft.Parameters` for the complete list of parameters.
 
@@ -922,18 +924,18 @@ def CiderGPAW(
         else:
             legacy_gpaw = True
 
-    # Sorry about the following mess, but it will become a lot simpler
-    # in the near future!
-    params = None
-    if legacy_gpaw is None:
-        can, params = _can_use_new(filename, kwargs)
-        legacy_gpaw = not can
+    # TODO the below logic is a bit of a mess. After some more GPAW updates,
+    # and removal of GPAW <= 25 support, we can fix it.
+    if GPAW_VERSION_26:
+        params = None
+        if legacy_gpaw is None:
+            can, params = _can_use_new(filename, kwargs)
+            legacy_gpaw = not can
 
     if legacy_gpaw:
-        from gpaw.old.calculator import GPAW as OldGPAW
-
-        kwargs = {key: value for key, value in kwargs.items() if value is not None}
-        return OldGPAW(filename, txt=txt, communicator=communicator, **kwargs)
+        raise ValueError(
+            "Unsupported legacy GPAW settings. Call the old GPAW initializer explicitly from ciderpress.gpaw.caculator."
+        )
 
     if txt == "?":
         txt = "-" if filename is None else None

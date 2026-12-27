@@ -286,8 +286,10 @@ class TestOmegaMapNST(unittest.TestCase):
         # Should not crash
         omega_nst.fill_feat_(y, edge_vec_nst)
 
-        # Results should be finite
-        self.assertTrue(np.all(np.isfinite(y)))
+        # Results should be finite if rho and tau are finite
+        # NOTE: Finite result should not always be expected if
+        # rho and tau are nan.
+        self.assertTrue(np.all(np.isfinite(y[[0, 1, 3]])))
 
     def test_numerical_stability(self):
         """Test numerical stability with extreme values."""
