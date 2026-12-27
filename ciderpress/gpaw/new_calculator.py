@@ -915,27 +915,29 @@ def CiderGPAW(
         del mode
 
     kwargs = {key: value for key, value in locals().items() if key in PARAMETER_NAMES}
-    for key in ["background_charge", "external"]:
-        value = kwargs[key]
-        if value is None:
-            del kwargs[key]
-        else:
-            legacy_gpaw = True
 
     # TODO the below logic is a bit of a mess. After some more GPAW updates,
     # and removal of GPAW <= 25 support, we can fix it.
     if GPAW_VERSION_26:
         from gpaw.dft import _can_use_new
 
+        for key in ["background_charge", "external"]:
+            value = kwargs[key]
+            if value is None:
+                del kwargs[key]
+            else:
+                legacy_gpaw = True
+
         params = None
         if legacy_gpaw is None:
             can, params = _can_use_new(filename, kwargs)
             legacy_gpaw = not can
 
-    if legacy_gpaw:
-        raise ValueError(
-            "Unsupported legacy GPAW settings. Call the old GPAW initializer explicitly from ciderpress.gpaw.caculator."
-        )
+        if legacy_gpaw:
+            raise ValueError(
+                "Unsupported legacy GPAW settings. Call the old GPAW initializer "
+                "explicitly from ciderpress.gpaw.caculator."
+            )
 
     if txt == "?":
         txt = "-" if filename is None else None

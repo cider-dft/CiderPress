@@ -782,14 +782,14 @@ class _FeatureMixin:
 
     def calculate_paw_features(self):
         ae_feat, ps_feat = self.paw_kernel.calculate_paw_cider_features_p2(
-            self.setups, self.D_asp, self.c_asiq, None, None
+            self.setups, self.D_asp, self.D_asiq, None, None
         )
         nfeat = self.cider_kernel.mlfunc.settings.nldf_settings.nfeat
         return self.communicate_paw_features(ae_feat, ps_feat, self.nspin, nfeat)
 
     def calculate_paw_features_deriv(self, DD_aop, p_o):
         res = self.paw_kernel.calculate_paw_cider_features_p2(
-            self.setups, self.D_asp, self.c_asiq, DD_aop, p_o
+            self.setups, self.D_asp, self.D_asiq, DD_aop, p_o
         )
         ae_feat, ps_feat, ae_dfeat, ps_dfeat = res
         nfeat = self.cider_kernel.mlfunc.settings.nldf_settings.nfeat
