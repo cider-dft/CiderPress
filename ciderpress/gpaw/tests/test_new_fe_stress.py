@@ -27,7 +27,7 @@ from ase.parallel import parprint
 from gpaw import PW, FermiDirac
 from gpaw.mpi import world
 
-from ciderpress.gpaw.new_calculator import CiderGPAW
+from ciderpress.gpaw.new_calculator import GPAW_VERSION_26, CiderGPAW
 
 USE_STORED_REF = False
 
@@ -85,6 +85,9 @@ def get_xc(fname, use_paw=True):
 
 class TestStress(unittest.TestCase):
     def test_nl_mgga(self):
+        if not GPAW_VERSION_26:
+            self.skipTest("Test is only for GPAW >= 26")
+
         xc = get_xc("CIDER23X_NL_MGGA_DTR")
         if USE_STORED_REF:
             # Finite-difference stress evaluated with a 1e-5 strain.  Larger
