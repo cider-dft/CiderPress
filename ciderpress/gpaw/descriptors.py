@@ -22,7 +22,11 @@ import numpy as np
 from ase.dft.bandgap import bandgap
 from ase.units import Bohr, Ha
 from gpaw.occupations import FixedOccupationNumbers, OccupationNumberCalculator
-from gpaw.pw.density import ReciprocalSpaceDensity
+
+try:
+    from gpaw.pw.density import ReciprocalSpaceDensity
+except ModuleNotFoundError:
+    from gpaw.old.pw.density import ReciprocalSpaceDensity
 from gpaw.sphere.lebedev import Y_nL, weight_n
 
 from ciderpress.dft.plans import SemilocalPlan
@@ -41,6 +45,7 @@ from ciderpress.gpaw.atom_descriptor_utils import (
 from ciderpress.gpaw.calculator import CiderGGAHybridKernel, CiderMGGAHybridKernel
 from ciderpress.gpaw.cider_paw import CiderGGA, CiderGGAPASDW, CiderMGGA, CiderMGGAPASDW
 from ciderpress.gpaw.interp_paw import DiffPAWXCCorrection
+from ciderpress.gpaw.new_calculator import GPAW_VERSION_26
 
 
 class RhoVectorSettings(SemilocalSettings):
@@ -253,10 +258,13 @@ def calculate_single_orbital_atomic_density_matrix(self, D_aop, p_o, nspin):
         D_op[:] = 0.0
         for o, p in enumerate(p_o):
             # Get the apprropriate k-point index on this rank
-            rank, q = self.kd.who_has(p[1])
-            if self.kd.comm.rank == rank:
-                s = p[0]
+            s = p[0]
+            if GPAW_VERSION_26:
+                rank, u = self.kd.who_has(p[1], p[0])
+            else:
+                rank, q = self.kd.who_has(p[1])
                 u = q * nspin + s
+            if self.kd.comm.rank == rank:
                 kpt = self.kpt_u[u]
                 assert kpt.s == s
                 assert kpt.k == p[1]
@@ -306,7 +314,7 @@ class FixedKOccupationNumbers(OccupationNumberCalculator):
         self.f_skn = np.array(f_skn)
         self.weight_sk = weight_sk
 
-    def _calculate(
+    def _calculate1(
         self,
         nelectrons,
         eig_qn,
@@ -319,6 +327,28 @@ class FixedKOccupationNumbers(OccupationNumberCalculator):
 
         return np.inf, 0.0
 
+    def _calculate2(
+        self,
+        nelectrons,
+        eig_qn,
+        weight_q,
+        spin_q,
+        f_qn,
+        fermi_level_guess=np.nan,
+        fix_fermi_level=False,
+    ):
+        # TODO make use of spin_q
+        calc_fixed(self.bd, self.f_skn[:, self.kpt_indices, :], f_qn)
+
+        return np.inf, 0.0
+
+    def _calculate(self, *args, **kwargs):
+        # Hack to make GPAW 25 and 26 compatible
+        if GPAW_VERSION_26:
+            return self._calculate2(*args, **kwargs)
+        else:
+            return self._calculate1(*args, **kwargs)
+
     @classmethod
     def from_calculator(cls, calc):
         """
@@ -329,7 +359,10 @@ class FixedKOccupationNumbers(OccupationNumberCalculator):
         Returns:
             Instance of cls
         """
-        calc.wfs.calculate_occupation_numbers()
+        if GPAW_VERSION_26:
+            calc.wfs.calculate_occupation_numbers(False)
+        else:
+            calc.wfs.calculate_occupation_numbers()
         if calc.wfs.collinear and calc.wfs.nspins == 1:
             degeneracy = 2
         else:
@@ -530,9 +563,12 @@ def get_drho_df(calc, p_i):
     imag_ixR = wfs.gd.zeros(shape)
     drhodf_ixR = wfs.gd.zeros((len(p_i), 5))
     for i, (s, k, n) in enumerate(p_i):
-        rank, q = wfs.kd.who_has(k)
-        if wfs.kd.comm.rank == rank:
+        if GPAW_VERSION_26:
+            rank, u = wfs.kd.who_has(k, s)
+        else:
+            rank, q = wfs.kd.who_has(k)
             u = q * nspin + s
+        if wfs.kd.comm.rank == rank:
             kpt = wfs.kpt_u[u]
             assert kpt.s == s
             assert kpt.k == k
