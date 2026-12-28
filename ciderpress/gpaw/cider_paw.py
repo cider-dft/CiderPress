@@ -316,7 +316,7 @@ class CiderPASDW_MPRoutines:
                 # hack to allow for descriptor derivative
                 # evaluation in the descriptors module
                 nspin = list(self.c_asiq.values())[0].shape[0]
-            self._build_asiq_dict_(X_asiq, shapes, xshape=nspin)
+            self._build_asiq_dict_(X_asiq, shapes, xshape=(nspin,))
 
         rank_a, comm = self.get_atom_rank_and_comm()
         coefs_a_iq = {}
