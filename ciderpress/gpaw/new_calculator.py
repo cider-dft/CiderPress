@@ -555,7 +555,11 @@ class CiderDFTCalculation(DFTCalculation):
         density = builder.density_from_superposition(basis_set)
         if len(atoms) == 0:
             density.nt_sR.data[:] = 1.0
-        density.normalize(pot_calc.charge)
+        if GPAW_VERSION_26:
+            # TODO this should be unreachable and can be removed
+            density.normalize(pot_calc.charge)
+        else:
+            density.normalize(pot_calc.environment.charge)
 
         builder.xc._interpolate = pot_calc.interpolate
         builder.xc.move(pot_calc.relpos_ac, builder.atomdist, density)
@@ -563,15 +567,11 @@ class CiderDFTCalculation(DFTCalculation):
         potential, energies, _ = pot_calc.calculate_without_orbitals(
             density, kpt_band_comm=builder.communicators["D"]
         )
-        # potential, energies, _ = pot_calc.calculate_without_orbitals(density)
         ibzwfs = builder.create_ibz_wave_functions(basis_set, potential)
 
         if ibzwfs._wfs_u[0].has_eigs:
             nelectrons = density.nvalence - density.charge + pot_calc.charge
             ibzwfs.calculate_occs(scf_loop.occ_calc, nelectrons)
-
-        if False:
-            density.update(ibzwfs, ked=pot_calc.xc.type == "MGGA")
 
         write_atoms(atoms, builder.initial_magmom_av, builder.grid, log)
         log(ibzwfs)
