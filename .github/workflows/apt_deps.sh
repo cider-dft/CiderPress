@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 
+set -euo pipefail
+
 if [ "$RUNNER_OS" == "Linux" ]
 then
+    sudo apt-get -qq update
     sudo apt-get -qq install \
-	gcc \
+	gdb \
+        gcc \
 	libblas-dev \
 	liblapack-dev \
 	cmake \
@@ -11,6 +15,7 @@ then
 elif [ "$RUNNER_OS" == "macOS" ]
 then
     brew install \
+        gdb \
         gcc@14 \
         libomp \
         openblas \

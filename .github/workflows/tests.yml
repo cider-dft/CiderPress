@@ -326,6 +326,7 @@ jobs:
             make
             libxc=*=cpu_*
             fftw
+            gdb
             openmpi
             openmpi-mpicc
             mkl

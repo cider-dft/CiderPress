@@ -13,6 +13,10 @@ CIDER_DEPS="$(python -c 'from importlib.metadata import distribution; print(dist
 export LD_LIBRARY_PATH="$CIDER_DEPS/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
 export PYTHONHASHSEED=0
-mpirun -np 2 --oversubscribe gpaw python -m unittest ciderpress.gpaw.tests.test_basic_calc
-mpirun -np 2 --oversubscribe gpaw python -m unittest ciderpress.gpaw.tests.test_si_force
-mpirun -np 2 --oversubscribe gpaw python -m unittest ciderpress.gpaw.tests.test_si_stress
+export MPIRUN_PREFIX="gdb -batch -ex=r -ex=where --args mpirun -np 2 --oversubscribe"
+echo "GPAW TEST 2"
+$MPIRUN_PREFIX gpaw python -m unittest ciderpress.gpaw.tests.test_basic_calc
+echo "GPAW TEST 3"
+$MPIRUN_PREFIX gpaw python -m unittest ciderpress.gpaw.tests.test_si_force
+echo "GPAW TEST 4"
+$MPIRUN_PREFIX gpaw python -m unittest ciderpress.gpaw.tests.test_si_stress

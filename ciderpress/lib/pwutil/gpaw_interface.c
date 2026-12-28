@@ -20,11 +20,15 @@
 #include "gpaw_interface.h"
 #include <Python.h>
 #include <mpi.h>
+#include <stdio.h>
 #include <stdlib.h>
 
+// MPI_Comm unpack_gpaw_comm(PyObject *gpaw_mpi_obj) {
+//     MPIObject *gpaw_comm = (MPIObject *)gpaw_mpi_obj;
+//     return gpaw_comm->comm;
+// }
 MPI_Comm unpack_gpaw_comm(PyObject *gpaw_mpi_obj) {
-    MPIObject *gpaw_comm = (MPIObject *)gpaw_mpi_obj;
-    return gpaw_comm->comm;
+    return *((MPI_Comm *)PyLong_AsVoidPtr(gpaw_mpi_obj));
 }
 
 static void mpi_ensure_finalized(void) {
@@ -40,6 +44,8 @@ static void mpi_ensure_finalized(void) {
 }
 
 // MPI initialization
+// NOTE: Use same mpi initialization as GPAW to avoid possible differences in
+// initialization
 void mpi_ensure_initialized(void) {
     int already_initialized = 1;
     int ierr = MPI_SUCCESS;
@@ -56,6 +62,7 @@ void mpi_ensure_initialized(void) {
 #ifdef _OPENMP
         use_threads = 1;
 #endif
+        printf("MPI USE THREADS %d\n", use_threads);
         if (!use_threads) {
             ierr = MPI_Init(NULL, NULL);
             if (ierr == MPI_SUCCESS) {

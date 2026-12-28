@@ -98,44 +98,43 @@ def get_ag_indices(fft_obj, gd, shape, spos_c, rmax, buffer=0, get_global_disps=
     return local_indices, local_fdisps
 
 
-PSETUP_LIST1 = ([0, 2, 1, 2], [0, 0, 1, 2])
-PSETUP_LIST2 = ([0, 2, 4, 1, 3, 2, 4, 3, 4], [0, 0, 0, 1, 1, 2, 2, 3, 4])
-PSETUP_LIST3 = (
+PA_SETUP_LIST1 = ([0, 2, 1, 2], [0, 0, 1, 2])
+PA_SETUP_LIST2 = ([0, 2, 4, 1, 3, 2, 4, 3, 4], [0, 0, 0, 1, 1, 2, 2, 3, 4])
+PA_SETUP_LIST3 = (
     [0, 2, 4, 6, 1, 3, 5, 2, 4, 6, 3, 5, 4, 6],
     [0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4],
 )
-PSETUP_LIST4 = (
+PA_SETUP_LIST4 = (
     [0, 2, 4, 6, 8, 1, 3, 5, 7, 2, 4, 6, 8, 3, 5, 7, 4, 6, 8],
     [0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 4, 4, 4],
 )
 
-PSETUP_LIST6 = (
-    [0, 4, 1, 5, 2, 6, 3, 4],
-    [0, 0, 1, 1, 2, 2, 3, 4],
-)
+PS_SETUP_LIST1 = ([0, 1, 2], [0, 1, 2])
+PS_SETUP_LIST2 = ([0, 1, 2, 3, 4], [0, 1, 2, 3, 4])
+PS_SETUP_LIST3 = ([0, 2, 1, 3, 2, 4, 3, 4], [0, 0, 1, 1, 2, 2, 3, 4])
 
 
-def get_psetup_func_counts(Z, big=False):
-    if Z > 36:
-        if big:
-            return PSETUP_LIST4
-        else:
-            return PSETUP_LIST6
-    elif Z > 18:
-        if big:
-            return PSETUP_LIST3
-        else:
-            return PSETUP_LIST6
+def get_ps_setup_func_counts(Z):
+    if Z > 18:
+        return PS_SETUP_LIST3
     elif Z > 2:
-        if big:
-            return PSETUP_LIST3
-        else:
-            return PSETUP_LIST2
+        return PS_SETUP_LIST2
     else:
-        if big:
-            return PSETUP_LIST2
-        else:
-            return PSETUP_LIST1
+        return PS_SETUP_LIST1
+
+
+def get_pa_setup_func_counts(Z):
+    if Z > 36:
+        return PA_SETUP_LIST2
+    elif Z > 18:
+        return PA_SETUP_LIST2
+    elif Z > 2:
+        return PA_SETUP_LIST2
+    else:
+        return PA_SETUP_LIST1
+
+
+# get_ps_setup_func_counts = get_pa_setup_func_counts
 
 
 class SBTGridContainer:
@@ -538,8 +537,7 @@ class _PAWCiderContribs:
         return self._dH_sp
 
     def get_paw_atom_contribs(self, rho_sxg):
-        nspin = self.nspin
-        assert len(rho_sxg) == nspin
+        nspin = len(rho_sxg)
         x_gq = self.grids_indexer.empty_gq(nalpha=self.plan.nalpha)
         x_srLq = np.stack(
             [
@@ -625,7 +623,7 @@ class _PAWCiderContribs:
         return vf_srLq
 
     def get_paw_atom_contribs_pot(self, rho_sxg, vrho_sxg, vx_srLq):
-        nspin = self.nspin
+        nspin = len(rho_sxg)
         vx_gq = self.grids_indexer.empty_gq(nalpha=self.plan.nalpha)
         for s in range(nspin):
             self.grids_indexer.reduce_angc_ylm_(vx_srLq[s], vx_gq, a2y=False, offset=0)
@@ -931,7 +929,7 @@ class PAWCiderContribsOrb(_PAWCiderContribs):
         indexer_out=None,
     ):
         theta_sgLq = np.ascontiguousarray(theta_sgLq)
-        nspin = self.nspin
+        nspin = len(theta_sgLq)
         nalpha = self.ccl.nalpha
         nbeta = self.ccl.nbeta
         is_not_vi = self.plan.nldf_settings.nldf_type != "i"
@@ -1302,19 +1300,12 @@ class FastPASDWCiderKernel:
     def alphas(self):
         return self.plan.alphas
 
-    def get_D_asp(self):
-        return self.atomdist.to_work(self.dens.D_asp)
-
-    def initialize(self, density, atomdist, atom_partition, setups):
-        self.dens = density
-        self.atomdist = atomdist
-        self.atom_partition = atom_partition
+    def initialize(self, setups):
         self.setups = setups
 
     def initialize_more_things(self, setups=None):
-        self.nspin = self.dens.nt_sg.shape[0]
         if setups is None:
-            setups = self.dens.setups
+            setups = self.setups
         for setup in setups:
             if not hasattr(setup, "cider_contribs") or setup.cider_contribs is None:
                 setup.xc_correction = DiffPAWXCCorrection.from_setup(
@@ -1749,7 +1740,7 @@ class PAugSetup(PASDWData):
         interp_r_g = interp_rgd.r_g
         ng = rgd.r_g.size
 
-        nlist_j, llist_j = get_psetup_func_counts(setup.Z)
+        nlist_j, llist_j = get_pa_setup_func_counts(setup.Z)
         lp1 = np.max(llist_j) + 1
         nbas_lst = [0] * lp1
         for l in llist_j:
@@ -2048,7 +2039,7 @@ class _PSmoothSetupBase(PASDWData):
         rcut_feat = np.max(setup.rcut_j)
         rcut_func = rcut_feat * 1.00
 
-        nlist_j, llist_j = get_psetup_func_counts(setup.Z)
+        nlist_j, llist_j = get_ps_setup_func_counts(setup.Z)
         lp1 = int(np.sqrt(grid_nlm + 1e-8))
         nbas_lst = [0] * lp1
         for l in llist_j:

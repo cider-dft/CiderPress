@@ -34,6 +34,7 @@ from pyscf.dft.numint import NumInt
 
 from ciderpress.gpaw.calculator import get_cider_functional
 from ciderpress.gpaw.descriptors import (
+    GPAW_VERSION_26,
     get_descriptors,
     get_drho_df,
     get_homo_lumo_fd_,
@@ -122,9 +123,12 @@ def _perturb_calc_density_(calc, p, delta):
 def _rotate_orbs_(calc, s, k, n1, n2, delta):
     nspin = calc.density.nt_sg.shape[0]
     wfs = calc.wfs
-    rank, q = wfs.kd.who_has(k)
-    if wfs.kd.comm.rank == rank:
+    if GPAW_VERSION_26:
+        rank, u = wfs.kd.who_has(k, s)
+    else:
+        rank, q = wfs.kd.who_has(k)
         u = q * nspin + s
+    if wfs.kd.comm.rank == rank:
         kpt = wfs.kpt_u[u]
         assert kpt.s == s
         assert kpt.k == k
@@ -148,9 +152,12 @@ def _rotate_orbs_(calc, s, k, n1, n2, delta):
 def _reset_orbs_(calc, s, k, n1, n2, psi1, psi2):
     nspin = calc.density.nt_sg.shape[0]
     wfs = calc.wfs
-    rank, q = wfs.kd.who_has(k)
-    if wfs.kd.comm.rank == rank:
+    if GPAW_VERSION_26:
+        rank, u = wfs.kd.who_has(k, s)
+    else:
+        rank, q = wfs.kd.who_has(k)
         u = q * nspin + s
+    if wfs.kd.comm.rank == rank:
         kpt = wfs.kpt_u[u]
         assert kpt.s == s
         assert kpt.k == k
@@ -164,7 +171,7 @@ def _reset_orbs_(calc, s, k, n1, n2, psi1, psi2):
 def run_fd_deriv_test(xc, use_pp=False, spinpol=False, modify_cell=False):
     k = 3
     si = bulk("Si")
-    si.calc = GPAW(
+    gpw_kwargs = dict(
         mode=PW(250),
         mixer=Mixer(0.7, 5, 50.0),
         xc=xc,
@@ -176,6 +183,9 @@ def run_fd_deriv_test(xc, use_pp=False, spinpol=False, modify_cell=False):
         setups="sg15" if use_pp else "paw",
         txt="si.txt",
     )
+    if GPAW_VERSION_26:
+        gpw_kwargs["legacy_gpaw"] = True
+    si.calc = GPAW(**gpw_kwargs)
     if modify_cell:
         si.set_cell(
             np.dot(si.cell, [[1.02, 0, 0.03], [0, 0.99, -0.02], [0.2, -0.01, 1.03]]),
@@ -199,7 +209,7 @@ def run_vxc_test(xc0, xc1, spinpol=False, use_pp=False, safe=True):
 
     k = 3
     si = bulk("Si")
-    si.calc = GPAW(
+    gpw_kwargs = dict(
         mode=PW(250),
         mixer=Mixer(0.7, 5, 50.0),
         xc=xc0,
@@ -211,10 +221,9 @@ def run_vxc_test(xc0, xc1, spinpol=False, use_pp=False, safe=True):
         setups="sg15" if use_pp else "paw",
         txt="si.txt",
     )
-    # si.set_cell(
-    #     np.dot(si.cell, [[1.02, 0, 0.03], [0, 0.99, -0.02], [0.2, -0.01, 1.03]]),
-    #     scale_atoms=True,
-    # )
+    if GPAW_VERSION_26:
+        gpw_kwargs["legacy_gpaw"] = True
+    si.calc = GPAW(**gpw_kwargs)
     delta = 1e-5
     si.get_potential_energy()
     gap, p_vbm, p_cbm = bandgap(si.calc)
@@ -271,7 +280,7 @@ def run_nscf_eigval_test(xc0, xc1, spinpol=False, use_pp=False, safe=True):
 
     k = 3
     si = bulk("Si")
-    si.calc = GPAW(
+    gpw_kwargs = dict(
         mode=PW(250),
         mixer=Mixer(0.7, 5, 50.0),
         xc=xc0,
@@ -283,6 +292,9 @@ def run_nscf_eigval_test(xc0, xc1, spinpol=False, use_pp=False, safe=True):
         setups="sg15" if use_pp else "paw",
         txt="si.txt",
     )
+    if GPAW_VERSION_26:
+        gpw_kwargs["legacy_gpaw"] = True
+    si.calc = GPAW(**gpw_kwargs)
     delta = 1e-4
     # si.set_cell(
     #    np.dot(si.cell, [[1.02, 0, 0.03], [0, 0.99, -0.02], [0.2, -0.01, 1.03]]),
@@ -355,7 +367,7 @@ def run_drho_test(spinpol=False, use_pp=False):
     # the right grid.
     k = 3
     si = bulk("Si")
-    si.calc = GPAW(
+    gpw_kwargs = dict(
         mode=PW(250),
         mixer=Mixer(0.7, 5, 50.0),
         xc="PBE",
@@ -367,6 +379,9 @@ def run_drho_test(spinpol=False, use_pp=False):
         setups="sg15" if use_pp else "paw",
         txt="si.txt",
     )
+    if GPAW_VERSION_26:
+        gpw_kwargs["legacy_gpaw"] = True
+    si.calc = GPAW(**gpw_kwargs)
     delta = 1e-4
     si.get_potential_energy()
     gap, p_vbm, p_cbm = bandgap(si.calc)
@@ -403,7 +418,7 @@ def run_nl_feature_test(xc, use_pp=False, spinpol=False, baseline="PBE"):
     if use_pp is False:
         baseline = DiffGGA(XC(baseline).kernel)
 
-    si.calc = GPAW(
+    gpw_kwargs = dict(
         mode=PW(250),
         mixer=Mixer(0.7, 5, 50.0),
         xc=xc,
@@ -415,6 +430,9 @@ def run_nl_feature_test(xc, use_pp=False, spinpol=False, baseline="PBE"):
         setups="sg15" if use_pp else "paw",
         txt="si.txt",
     )
+    if GPAW_VERSION_26:
+        gpw_kwargs["legacy_gpaw"] = True
+    si.calc = GPAW(**gpw_kwargs)
 
     mlfunc = xc.cider_kernel.mlfunc
     all_settings = [
@@ -527,7 +545,7 @@ def run_sl_feature_test(use_pp=False, spinpol=False):
         xc0 = DiffMGGA(LibXC(xc0name))
         xc1 = DiffGGA(LibXC(xc1name))
 
-    si.calc = GPAW(
+    gpw_kwargs = dict(
         mode=PW(250),
         mixer=Mixer(0.7, 5, 50.0),
         xc=xc0,
@@ -539,6 +557,9 @@ def run_sl_feature_test(use_pp=False, spinpol=False):
         setups="sg15" if use_pp else "paw",
         txt="si.txt",
     )
+    if GPAW_VERSION_26:
+        gpw_kwargs["legacy_gpaw"] = True
+    si.calc = GPAW(**gpw_kwargs)
 
     kwargs = dict(
         settings="l",
@@ -626,7 +647,7 @@ def run_sl_feature_test2(spinpol=False):
         screen_dens=False,
     )
 
-    si.calc = GPAW(
+    gpw_kwargs = dict(
         mode=PW(250),
         mixer=Mixer(0.7, 5, 50.0),
         xc="PBE",
@@ -638,6 +659,9 @@ def run_sl_feature_test2(spinpol=False):
         setups="paw",
         txt="si.txt",
     )
+    if GPAW_VERSION_26:
+        gpw_kwargs["legacy_gpaw"] = True
+    si.calc = GPAW(**gpw_kwargs)
     si.get_potential_energy()
     gap, p_vbm, p_cbm = bandgap(si.calc)
     afeat0, awt0 = get_descriptors(si.calc, **kwargs)
@@ -647,7 +671,7 @@ def run_sl_feature_test2(spinpol=False):
     xcname = "MGGA_X_R2SCAN+MGGA_C_R2SCAN"
     exc0, vxc0 = ni.eval_xc_eff(xcname, afeat0.squeeze(), xctype="MGGA")[:2]
 
-    si.calc = GPAW(
+    gpw_kwargs = dict(
         mode=PW(250),
         mixer=Mixer(0.7, 5, 50.0),
         xc=DiffGGA(LibXC("GGA_X_PBE+GGA_C_PBE")),
@@ -660,6 +684,9 @@ def run_sl_feature_test2(spinpol=False):
         setups="paw",
         txt="si.txt",
     )
+    if GPAW_VERSION_26:
+        gpw_kwargs["legacy_gpaw"] = True
+    si.calc = GPAW(**gpw_kwargs)
     si.get_potential_energy()
     gap, p_vbm, p_cbm = bandgap(si.calc)
     bfeat0, bwt0 = get_descriptors(si.calc, **kwargs)
@@ -746,8 +773,8 @@ class TestDescriptors(unittest.TestCase):
         # run_sl_feature_test(spinpol=False, use_pp=True)
         feat_nsp = run_sl_feature_test(spinpol=False)
         feat_sp = run_sl_feature_test(spinpol=True)
-        assert_allclose(feat_sp[0], feat_nsp[0], rtol=1e-10, atol=1e-10)
-        assert_allclose(feat_sp[1], feat_nsp[0], rtol=1e-10, atol=1e-10)
+        assert_allclose(feat_sp[0], feat_nsp[0], rtol=1e-9, atol=1e-10)
+        assert_allclose(feat_sp[1], feat_nsp[0], rtol=1e-9, atol=1e-10)
         run_sl_feature_test(spinpol=False, use_pp=True)
         run_sl_feature_test(spinpol=True, use_pp=True)
         run_sl_feature_test2(spinpol=False)

@@ -21,7 +21,7 @@
 #define NLDF_FFT_SERIAL_H
 #include "nldf_fft_core.h"
 
-void ciderpw_setup_reciprocal_vectors(ciderpw_data data);
+void ciderpw_setup_reciprocal_vectors_serial(ciderpw_data data);
 
 void ciderpw_g2k_serial(ciderpw_data data);
 

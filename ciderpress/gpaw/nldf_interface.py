@@ -26,8 +26,8 @@ try:
     from gpaw import cgpaw
 except ImportError:
     import _gpaw as cgpaw
-from gpaw.grid_descriptor import GridDescriptor
 from gpaw.xc.libvdwxc import FFTDistribution, nulltimer
+from gpaw.xc.vdw import GridDescriptor
 
 from ciderpress.lib import c_null_ptr, load_library
 
@@ -154,7 +154,7 @@ class LibCiderPW:
         """
         Check whether libpwutil.so was compiled with MPI support.
         """
-        return bool(int(pwutil.ciderpw_has_mpi()))
+        return bool(int(pwutil.ciderpw_has_mpi())) and self.comm.size > 1
 
     def __del__(self):
         """
@@ -429,7 +429,7 @@ class LibCiderPW:
         Make a copy of the work array and return it. Note that this is the raw
         work array; it might contain some uninitialized buffer.
         """
-        arr = np.empty(self.get_work_size() * self.nalpha, dtype=np.complex128)
+        arr = np.empty(int(self.get_work_size()), dtype=np.complex128)
         pwutil.ciderpw_copy_work_array(self._ptr, arr.ctypes.data_as(ctypes.c_void_p))
         return arr
 

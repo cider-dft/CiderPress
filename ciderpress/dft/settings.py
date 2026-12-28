@@ -1958,6 +1958,8 @@ def dalpha(rho, sigma, tau):
     # clipped function is nondifferentiable; the zero derivative is retained
     # for release compatibility, while the fractional-occupation convention
     # requires separate validation.
+    # TODO should we use the finite derviative when tau == tauw?
+    # If we don't, could cause issues with band gaps of 1-orbital systems?
     inactive = np.logical_or(cond, tau <= tauw)
     dwdn, dwds = -sigma / (8 * rho * rho), 1 / (8 * rho)
     dadn = 5.0 * (tauw - tau) / (3 * tau0 * rho) - dwdn / tau0

@@ -31,9 +31,9 @@ NKPT = 4
 REFERENCE_ENERGIES = {
     # PAW references use the production orbital-product construction.
     "CIDER23X_SL_GGA": -12.86582176127865,
-    "CIDER23X_NL_GGA": -13.04553492593161,
+    "CIDER23X_NL_GGA": -12.948693061975776,
     "CIDER23X_SL_MGGA": -12.265329892688479,
-    "CIDER23X_NL_MGGA_DTR": -12.529810909249525,
+    "CIDER23X_NL_MGGA_DTR": -12.542215723127573,
 }
 USE_AUGMENT_GRIDS = True
 
@@ -47,7 +47,7 @@ def run_calc(xc, spinpol, setups="paw"):
         qmax=300,
         lambd=1.8,
         pasdw_store_funcs=True,
-        pasdw_ovlp_fit=True,  # not USE_FAST_GPAW,
+        pasdw_ovlp_fit=True,
         use_paw=False if setups == "sg15" else True,
     )
 
