@@ -60,12 +60,39 @@ if hasattr(ase_interface, "DFTCalculation"):
 
         return stop
 
+    def _remove_bad_parallel_args(kwargs):
+        """
+        Remove "distribute_density" from keys, only supported in GPAW 26.
+        TODO maybe best to raise a warning here?
+        """
+        if "parallel" in kwargs:
+            kwargs["parallel"] = {
+                key: kwargs["parallel"][key]
+                for key in kwargs["parallel"]
+                if key != "distribute_density"
+            }
+
 else:
     GPAW_VERSION_26 = True
     DFTCalculation = ase_interface.DFT
     from gpaw.dft import ExtensionInput
     from gpaw.new.xc import _taut
     from gpaw.utilities.timing import simpletimer
+
+    def _remove_bad_parallel_args(kwargs):
+        """
+        Replace the old "augment_grids" with the new "distribute_density"
+        TODO maybe best to raise a warning here?
+        """
+        if "parallel" in kwargs:
+            kwargs["parallel"] = {
+                key.replace("augment_grids", "distribute_density"): kwargs["parallel"][
+                    key
+                ]
+                for key in kwargs["parallel"]
+            }
+
+
 ASECalculator = ase_interface.ASECalculator
 
 
@@ -128,7 +155,9 @@ def read_gpw(
             if key in kwargs:
                 kwargs[key] = hook(kwargs[key])
 
+    _remove_bad_parallel_args(kwargs)
     params = CiderParameters(**kwargs)
+
     if force_complex_dtype:
         params.mode.force_complex_dtype = True
     builder, params, state = read_dft_state(
@@ -945,6 +974,7 @@ def CiderGPAW(
     log = Logger(txt, communicator)
 
     if filename is not None:
+        _remove_bad_parallel_args(kwargs)
         args = CiderParameters(mode="pw", **kwargs)._non_defaults
         if set(args) > {"mode", "parallel"}:
             raise ValueError(
@@ -955,5 +985,6 @@ def CiderGPAW(
         )
         return CiderASECalculator(params, log=log, dft=dft, atoms=atoms)
 
+    _remove_bad_parallel_args(kwargs)
     params = CiderParameters(**kwargs)
     return CiderASECalculator(params, log=log)
