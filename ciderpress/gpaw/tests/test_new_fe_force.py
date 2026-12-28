@@ -25,7 +25,7 @@ from ase.build import bulk
 from gpaw import PW, FermiDirac
 from gpaw.mpi import world
 
-from ciderpress.gpaw.new_calculator import CiderGPAW
+from ciderpress.gpaw.new_calculator import GPAW_VERSION_26, CiderGPAW
 from ciderpress.gpaw.tests import equal
 
 
@@ -83,6 +83,9 @@ def run_cider_forces(functional, get_xc=None):
 
 class TestForce(unittest.TestCase):
     def test_nl_mgga(self):
+        if not GPAW_VERSION_26:
+            self.skipTest("Test is only for GPAW >= 26")
+
         def get_xc():
             return dict(
                 name="CIDER",
